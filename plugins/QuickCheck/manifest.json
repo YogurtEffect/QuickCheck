@@ -1,0 +1,8 @@
+{
+  "name": "QuickCheck",
+  "description": "Local /invite, /link and /userage safety checks. No API keys; results only you see.",
+  "authors": [{ "name": "YogurtEffect", "id": "0" }],
+  "main": "index.ts",
+  "vendetta": { "icon": "ic_application_command_24px" },
+  "version": "1.0.0"
+}
