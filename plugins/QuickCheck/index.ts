@@ -298,7 +298,7 @@ function copyText(message: any) {
     const text = messageText(message);
     try {
         vendetta.metro.common.clipboard.setString(text);
-        showToast(text ? "QuickCheck: text copied" : "Nothing to copy");
+        showToast(text ? "Copied to clipboard" : "Nothing to copy");
     } catch (e: any) {
         showToast("QuickCheck: copy failed: " + String(e?.message ?? e));
     }
@@ -336,8 +336,8 @@ const currentChannel = () => { try { return store("SelectedChannelStore")?.getCh
 
 let patchedSheets = new Set<string>();
 let warnedNoMenu = false;
-// TEST BUILD: shows which menu opened so we can find Discord's link menu. Remove once found.
-const DEBUG_MENUS = true;
+// Set to true to show which menu opened / which button was tapped (for debugging on the phone).
+const DEBUG_MENUS = false;
 let lastDebug = "";
 function debugMenu(text: string) {
     if (!DEBUG_MENUS || text === lastDebug) return;
@@ -364,7 +364,7 @@ function patchLongPressMenu(): () => void {
         const candidates = rows.filter(isRow);
         const template = candidates.find((r: any) => !/copy/i.test(r.props.label)) ?? candidates[0];
         const tp = template?.props ?? {};
-        // Props that look like an ID: copied rows must not share them, or Discord sends every tap to the first one.
+        // Give each copied row its own ID-like props, so they never share one with the original row.
         const idProps = Object.keys(tp).filter(p => /^(id|key|testID|nativeID|accessibilityIdentifier|identifier|actionKey)$/i.test(p) && (typeof tp[p] === "string" || typeof tp[p] === "number"));
         debugMenu(`row "${tp.label}" props: ${Object.keys(tp).join(", ")}`);
         // Build each row in its own function call (.map), NOT in a for-loop: Hermes doesn't give

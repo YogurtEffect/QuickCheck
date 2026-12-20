@@ -12,6 +12,8 @@ Light safety and moderator tools for Discord on **phone** (Vendetta-family mods:
 
 Long-press a message and QuickCheck adds buttons at the top of the menu, **only when they apply**. They also work on AutoMod alerts, using the blocked message's text.
 
+You can also **long-press a link itself**: **Check Link** or **Check Invite** appears at the top of Discord's "Link Options" menu.
+
 - **Check Link** (shows up when the message has a link): checks each link (up to 5) against the FishFish scam database, and warns about:
   - **disguised links** that show one site but go to another (`[discord.com](scam-site.xyz)`)
   - look-alike domains (`dlscord`, `steamcornmunity`...), disguised letters, raw IP addresses and risky domain endings
