@@ -210,6 +210,91 @@ async function checkUserAge(args: any[]) {
     return `👤 **User ${id}**${who}\n• Created ${ts(created)} (${age(created)})\n\n${verdict}`;
 }
 
+// ---------- "Copy Text" button for AutoMod messages ----------
+// Discord hides its normal Copy Text option on AutoMod alerts. This adds one back
+// to the long-press menu. It only copies to the clipboard; nothing is sent anywhere.
+
+const AUTOMOD_TYPE = 24; // AUTO_MODERATION_ACTION
+
+function embedText(e: any) {
+    const parts = [
+        e?.rawTitle ?? e?.title,
+        e?.rawDescription ?? e?.description,
+        ...(e?.fields ?? []).map((f: any) => f?.rawValue ?? f?.value),
+    ];
+    return parts.filter(p => typeof p === "string" && p.trim()).join("\n");
+}
+
+function messageText(m: any) {
+    // AutoMod alert: the person's message is the embed's main text; the fields
+    // (rule name, channel, keyword) are Discord's extra info, so skip them.
+    if (m?.type === AUTOMOD_TYPE) {
+        return (m.embeds ?? []).map((e: any) => e?.rawDescription ?? e?.description)
+            .filter((p: any) => typeof p === "string" && p.trim()).join("\n").trim();
+    }
+    return [m?.content, ...(m?.embeds ?? []).map(embedText)]
+        .filter(p => typeof p === "string" && p.trim()).join("\n").trim();
+}
+
+const needsCopyButton = (m: any) =>
+    m && (m.type === AUTOMOD_TYPE || (!String(m.content ?? "").trim() && (m.embeds?.length ?? 0) > 0));
+
+// Find the list of menu rows: an array holding at least one element with a text label and onPress.
+const isRow = (x: any) => x?.props && typeof x.props.onPress === "function" && typeof x.props.label === "string";
+function findRowList(node: any, depth = 0): any[] | null {
+    if (!node || depth > 40 || typeof node !== "object") return null;
+    if (Array.isArray(node)) {
+        if (node.some(isRow)) return node;
+        for (const c of node) { const r = findRowList(c, depth + 1); if (r) return r; }
+        return null;
+    }
+    return findRowList(node.props?.children, depth + 1);
+}
+
+let sheetPatched = false;
+let warnedNoMenu = false;
+
+function patchLongPressMenu(): () => void {
+    const sheets: any = vendetta.metro.findByProps("openLazy", "hideActionSheet");
+    if (!sheets) throw new Error("menu module not found");
+    const { before, after } = vendetta.patcher;
+    const React = vendetta.metro.common.React;
+
+    return before("openLazy", sheets, (args: any[]) => {
+        const [component, key] = args;
+        if (key !== "MessageLongPressActionSheet" || sheetPatched || !component?.then) return;
+        component.then((mod: any) => {
+            if (sheetPatched || !mod?.default) return;
+            sheetPatched = true;
+            unregisters.push(after("default", mod, (callArgs: any[], res: any) => {
+                const message = callArgs?.[0]?.message;
+                if (!needsCopyButton(message)) return;
+                const rows = findRowList(res);
+                if (!rows) {
+                    if (!warnedNoMenu) { warnedNoMenu = true; try { showToast("QuickCheck: couldn't add Copy Text to this menu"); } catch { } }
+                    return;
+                }
+                if (rows.some((r: any) => r?.key === "quickcheck-copy")) return;
+                const template = rows.find(isRow);
+                rows.unshift(React.cloneElement(template, {
+                    key: "quickcheck-copy",
+                    label: "Copy Text",
+                    onPress: () => {
+                        const text = messageText(message);
+                        try {
+                            vendetta.metro.common.clipboard.setString(text);
+                            showToast(text ? "Copied to clipboard" : "Nothing to copy");
+                        } catch (e: any) {
+                            showToast("QuickCheck: copy failed: " + String(e?.message ?? e));
+                        }
+                        try { sheets.hideActionSheet(); } catch { }
+                    },
+                }));
+            }));
+        });
+    });
+}
+
 // ---------- commands ----------
 
 const textOpt = (name: string, description: string) => ({
@@ -247,12 +332,20 @@ const onLoad = () => {
             try { showToast(`QuickCheck: could not add /${cmd.name}: ` + String(e?.message ?? e)); } catch { }
         }
     }
+    try {
+        unregisters.push(patchLongPressMenu());
+        added.push("Copy Text button");
+    } catch (e: any) {
+        try { showToast("QuickCheck: could not add Copy Text button: " + String(e?.message ?? e)); } catch { }
+    }
     if (added.length) try { showToast(`QuickCheck loaded: ${added.join(" ")} ready`); } catch { }
 };
 
 const onUnload = () => {
     for (const un of unregisters) try { un(); } catch { }
     unregisters = [];
+    sheetPatched = false;
+    warnedNoMenu = false;
 };
 
 export default { onLoad, onUnload };
