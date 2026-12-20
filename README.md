@@ -1,17 +1,29 @@
 # QuickCheck
 
-Light safety checks for Discord on **phone** (Vendetta-family mods: Distra, Kettu, Revenge, ...), plus a **Copy Text** fix on phone and **PC** (Equicord / Equibop). No API keys needed.
+Light safety and moderator tools for Discord on **phone** (Vendetta-family mods: Distra, Kettu, Revenge, ...), plus a **Copy Text** fix on **PC** (Equicord / Equibop). No API keys needed.
 
 | Feature | Phone | PC |
 |---|---|---|
-| `/invite`, `/link` | ✅ | – |
+| Check Link / Check Invite buttons | ✅ (long-press menu) | – |
+| `/perms` | ✅ | – (use Equicord's PermissionsViewer) |
 | Copy Text on AutoMod messages | ✅ (long-press menu) | ✅ (right-click menu) |
 
-- **`/invite link:<invite>`**: check a Discord invite before joining: server age, member count, verification level, badges, who made the invite, and warnings for brand-new servers, scam words, dead invites, and servers pretending to be Discord, Nitro, Steam, Roblox or Epic Games (also disguised spellings like `Dlscord`). It never joins the server.
-- **`/link url:<link>`**: check a link against the FishFish scam database, and warn about look-alike domains (`dlscord`, `steamcornmunity`...), disguised letters, link shorteners, raw IP addresses and risky domain endings. Set `follow` to true to also see where the link redirects (this visits the link).
-- **Copy Text**: Discord hides its Copy Text option on AutoMod alerts (and on messages that are only an embed), so you can't copy their text or links. QuickCheck adds **Copy Text** back to the top of the menu for those messages. On AutoMod alerts it copies just the blocked message, not the rule info.
+### Long-press buttons
 
-Command results are shown **only to you** ("Only you can see this"). Nothing is posted to the channel.
+Long-press a message and QuickCheck adds buttons at the top of the menu, **only when they apply**. They also work on AutoMod alerts, using the blocked message's text.
+
+- **Check Link** (shows up when the message has a link): checks each link (up to 5) against the FishFish scam database, and warns about:
+  - **disguised links** that show one site but go to another (`[discord.com](scam-site.xyz)`)
+  - look-alike domains (`dlscord`, `steamcornmunity`...), disguised letters, raw IP addresses and risky domain endings
+  - **link shorteners** (bit.ly and others): QuickCheck opens these to see where they really go, then checks that site. Other links are never opened.
+- **Check Invite** (shows up when the message has a Discord invite): server age, member count, verification level, badges, who made the invite, and warnings for brand-new servers, scam words, dead invites, and servers pretending to be Discord, Nitro, Steam, Roblox or Epic Games (also disguised spellings like `Dlscord`). It never joins the server.
+- **Copy Text** (shows up on AutoMod alerts and embed-only messages): Discord hides its Copy Text option there. On AutoMod alerts it copies just the blocked message, not the rule info.
+
+### `/perms user:<@name or user ID>`
+
+See what a member can do **in the channel you're in**: moderator powers (ban, kick, timeout, delete messages, manage roles, ...) and channel basics (see, send, links, files, reactions), with where each one comes from: a role, or a setting on this channel. It also shows if they're the owner, an Administrator, or timed out. Type `@name` or paste a user ID.
+
+Results are shown **only to you** ("Only you can see this"). Nothing is posted to the channel.
 
 ## Install on phone
 
@@ -21,9 +33,7 @@ Command results are shown **only to you** ("Only you can see this"). Nothing is 
    ```
    https://raw.githubusercontent.com/YogurtEffect/QuickCheck/main/dist/QuickCheck/
    ```
-4. Make sure **QuickCheck** is switched on. You should see "QuickCheck loaded: /invite /link Copy Text button ready".
-
-To use Copy Text, long-press an AutoMod alert and tap **Copy Text** at the top.
+4. Make sure **QuickCheck** is switched on. You should see "QuickCheck loaded: /perms + menu buttons ready".
 
 ## Install on PC (Equicord / Equibop)
 
@@ -48,8 +58,9 @@ The PC version only adds Copy Text (to the right-click menu). Equicord must be b
 
 ## Privacy
 
-- `/invite` asks Discord's own public invite API about the invite.
-- `/link` sends the link's domain to [FishFish](https://fishfish.gg) to check it. With `follow`, the link itself is opened (fetched, nothing is run).
+- Check Invite asks Discord's own public invite API about the invite.
+- Check Link sends the link's domain to [FishFish](https://fishfish.gg) to check it. Shortened links are opened (fetched, nothing is run) to see where they go.
+- `/perms` uses only what your Discord app already knows. Nothing is sent anywhere.
 - Copy Text only copies to your clipboard. Nothing is sent anywhere.
 
 ## For developers

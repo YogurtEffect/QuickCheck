@@ -1,8 +1,8 @@
 {
   "name": "QuickCheck",
-  "description": "Local /invite and /link safety checks, plus Copy Text on AutoMod messages. No API keys; results only you see.",
+  "description": "Check Link / Check Invite long-press buttons, /perms, and Copy Text on AutoMod messages. No API keys; results only you see.",
   "authors": [{ "name": "YogurtEffect", "id": "0" }],
   "main": "index.ts",
   "vendetta": { "icon": "ic_application_command_24px" },
-  "version": "1.2.0"
+  "version": "1.3.0"
 }
