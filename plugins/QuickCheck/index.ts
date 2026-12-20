@@ -62,6 +62,20 @@ function inviteCode(input: string) {
     return /^[\w-]{2,}$/.test(input) ? input : "";
 }
 
+// Server name copies a big brand ("Discord Nitro Support", "Dlscord Staff", "Steam Rewards")
+// and isn't Verified/Partnered. Uses the same look-alike undoing as /link.
+const OFFICIAL_CLAIM = /\b(official|support|staff|team|admin|moderators?|help\s*desk|rewards?|gifts?|claim)\b/i;
+function brandInName(name: string, features: string[]) {
+    if (features.includes("VERIFIED") || features.includes("PARTNERED")) return "";
+    const plain = name.toLowerCase().replace(/[^a-z0-9!|]/g, "");
+    const b = BRANDS.find(x => plain.includes(x) || deconfuse(plain).includes(deconfuse(x)));
+    if (!b) return "";
+    const disguised = !plain.includes(b);
+    if (disguised) return `Server name imitates "${b}" with a disguised spelling. This is a common scam trick.`;
+    if (OFFICIAL_CLAIM.test(name)) return `Server name uses "${b}" and sounds official, but it is NOT an official or verified ${b} server.`;
+    return `Server name mentions "${b}" but isn't an official or verified ${b} server (fine for fan servers, but be careful if it offers free stuff).`;
+}
+
 async function checkInvite(args: any[]) {
     const input = str(args, "link");
     const code = inviteCode(input);
@@ -81,6 +95,8 @@ async function checkInvite(args: any[]) {
     const text = `${g.name ?? ""} ${g.description ?? ""}`;
     const scam = text.match(SCAM_WORDS);
     if (scam) warnings.push(`Name/description contains "${scam[0]}", common in scam servers.`);
+    const brand = brandInName(g.name ?? "", g.features ?? []);
+    if (brand) warnings.push(brand);
     if ((g.nsfw_level ?? 0) >= 1 || g.nsfw) warnings.push("Server is marked NSFW / age-restricted.");
     if (inv.expires_at) warnings.push(`Invite expires ${ts(new Date(inv.expires_at))} (temporary invites are common in scams, but also normal).`);
 

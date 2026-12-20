@@ -7,7 +7,7 @@ Light safety checks for Discord on **phone** (Vendetta-family mods: Distra, Kett
 | `/invite`, `/link` | ✅ | – |
 | Copy Text on AutoMod messages | ✅ (long-press menu) | ✅ (right-click menu) |
 
-- **`/invite link:<invite>`**: check a Discord invite before joining: server age, member count, verification level, badges, who made the invite, and warnings for brand-new servers, scam words or dead invites. It never joins the server.
+- **`/invite link:<invite>`**: check a Discord invite before joining: server age, member count, verification level, badges, who made the invite, and warnings for brand-new servers, scam words, dead invites, and servers pretending to be Discord, Nitro, Steam, Roblox or Epic Games (also disguised spellings like `Dlscord`). It never joins the server.
 - **`/link url:<link>`**: check a link against the FishFish scam database, and warn about look-alike domains (`dlscord`, `steamcornmunity`...), disguised letters, link shorteners, raw IP addresses and risky domain endings. Set `follow` to true to also see where the link redirects (this visits the link).
 - **Copy Text**: Discord hides its Copy Text option on AutoMod alerts (and on messages that are only an embed), so you can't copy their text or links. QuickCheck adds **Copy Text** back to the top of the menu for those messages. On AutoMod alerts it copies just the blocked message, not the rule info.
 
