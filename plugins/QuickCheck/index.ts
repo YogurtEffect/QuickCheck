@@ -360,7 +360,10 @@ function patchLongPressMenu(): () => void {
             return false;
         }
         if (rows.some((r: any) => String(r?.key ?? "").startsWith("quickcheck-"))) return true;
-        const template = rows.find(isRow);
+        // Use a row that isn't one of Discord's copy rows: those keep copying whatever onPress we give them.
+        const candidates = rows.filter(isRow);
+        const template = candidates.find((r: any) => !/copy/i.test(r.props.label)) ?? candidates[0];
+        debugMenu(`buttons copied from row "${template?.props?.label}"`);
         // unshift in reverse so they keep their order at the top
         for (const [k, label, action] of [...buttons].reverse()) {
             rows.unshift(React.cloneElement(template, {
