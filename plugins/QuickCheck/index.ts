@@ -1,7 +1,7 @@
 // QuickCheck - light safety checks for Vendetta-family mods (Distra, Kettu, Revenge...)
 //   /invite link:<invite>   ->  server info + warnings, via Discord's public invite API (never joins)
 //   /link url:<link>        ->  FishFish scam database + local look-alike/punycode/shortener checks
-//   /userage id:<user id>   ->  account age, worked out locally from the ID
+//   Copy Text               ->  long-press menu option on AutoMod / embed-only messages
 // No API keys. Results are local-only messages; nothing is posted to the channel.
 
 // Distra APIs are read straight from `vendetta` (see QuickChat for why).
@@ -188,28 +188,6 @@ async function checkLink(args: any[]) {
     return lines.join("\n");
 }
 
-// ---------- /userage ----------
-
-async function checkUserAge(args: any[]) {
-    const raw = str(args, "id");
-    const id = (raw.match(/\d{17,20}/) ?? [""])[0];
-    if (!id) return "QuickCheck: give a user ID (17-20 digits). Long-press a user → Copy User ID (needs Developer Mode).";
-
-    const created = snowflakeDate(id);
-    let who = "";
-    try {
-        const user = vendetta.metro.findByStoreName("UserStore")?.getUser(id);
-        if (user) who = ` (${user.globalName ?? user.username}, @${user.username}${user.bot ? ", bot" : ""})`;
-    } catch { }
-
-    const days = daysSince(created);
-    const verdict = days < 7 ? "🚨 Brand-new account: be very careful."
-        : days < 30 ? "⚠️ Very new account. Scammers often use fresh accounts."
-            : days < 180 ? "Account is less than half a year old."
-                : "✅ Established account.";
-    return `👤 **User ${id}**${who}\n• Created ${ts(created)} (${age(created)})\n\n${verdict}`;
-}
-
 // ---------- "Copy Text" button for AutoMod messages ----------
 // Discord hides its normal Copy Text option on AutoMod alerts. This adds one back
 // to the long-press menu. It only copies to the clipboard; nothing is sent anywhere.
@@ -317,7 +295,6 @@ const commands = [
             type: 5, required: false,
         },
     ], checkLink),
-    command("userage", "See how old an account is from its user ID. Only you see it.", [textOpt("id", "User ID (or a mention)")], checkUserAge),
 ];
 
 let unregisters: (() => void)[] = [];
