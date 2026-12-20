@@ -316,6 +316,53 @@ function iconProps(template: any, names: string[]) {
 }
 const COPY_ICONS = ["CopyIcon", "ic_message_copy", "ic_copy"];
 const LINK_ICONS = ["LinkIcon", "ic_link", "ic_link_24px"];
+const ID_ICONS = ["IdIcon", "ic_id", "ic_copy_id"];
+const JUMP_ICONS = ["ArrowAngleRightUpIcon", "ArrowRightIcon", "ic_jump", "ic_arrow_right"];
+
+// Copy the ID of whoever sent the message (on AutoMod alerts: the person who got flagged).
+function copyUserId(message: any) {
+    const a = message?.author;
+    if (!a?.id) return showToast("QuickCheck: this message has no sender");
+    try {
+        vendetta.metro.common.clipboard.setString(String(a.id));
+        const name = a.globalName ?? a.global_name ?? a.username;
+        showToast(name ? `Copied ${name}'s ID` : "Copied user ID");
+    } catch (e: any) {
+        showToast("QuickCheck: copy failed: " + String(e?.message ?? e));
+    }
+}
+
+// AutoMod alert -> open the channel where it happened, at that moment.
+// A blocked message was never posted, so we jump to the alert's time (its ID is a timestamp);
+// for alerts that only flagged a message, we jump to that message.
+function jumpToMoment(message: any) {
+    const fields: any[] = (message.embeds ?? []).flatMap((e: any) => e?.fields ?? []);
+    const field = (n: string) => {
+        const f = fields.find(x => String(x?.rawName ?? x?.name ?? "").toLowerCase() === n);
+        return String(f?.rawValue ?? f?.value ?? "").trim();
+    };
+    const channelId = field("channel_id");
+    if (!/^\d{17,20}$/.test(channelId)) return showToast("QuickCheck: couldn't find the channel in this alert");
+    const messageId = /^\d{17,20}$/.test(field("flagged_message_id")) ? field("flagged_message_id") : String(message.id);
+    const guildId = store("ChannelStore")?.getChannel?.(channelId)?.guild_id
+        ?? store("ChannelStore")?.getChannel?.(message.channel_id)?.guild_id;
+    if (!guildId) return showToast("QuickCheck: couldn't find that channel's server");
+
+    const errors: string[] = [];
+    // 1) Discord's own router (same as tapping a message link inside Discord)
+    try {
+        const router: any = vendetta.metro.findByProps("transitionToGuild", "transitionTo");
+        if (router?.transitionTo) { router.transitionTo(`/channels/${guildId}/${channelId}/${messageId}`); return; }
+        errors.push("no router");
+    } catch (e: any) { errors.push("router: " + String(e?.message ?? e)); }
+    // 2) Jump action
+    try {
+        const actions: any = vendetta.metro.findByProps("jumpToMessage");
+        if (actions?.jumpToMessage) { actions.jumpToMessage({ channelId, messageId, flash: true }); return; }
+        errors.push("no jump action");
+    } catch (e: any) { errors.push("jump: " + String(e?.message ?? e)); }
+    showToast("QuickCheck: couldn't jump (" + errors.join("; ") + ")");
+}
 
 async function runChecks(channelId: string, items: string[], fn: (x: string) => Promise<string>) {
     showToast(items.length > 1 ? `Checking ${items.length}...` : "Checking...");
@@ -386,8 +433,8 @@ function patchLongPressMenu(): () => void {
     const React = vendetta.metro.common.React;
     const close = () => { try { sheets.hideActionSheet(); } catch { } };
 
-    // Put rows at the top of a row list (the first block, or the given one).
-    const addRows = (res: any, buttons: Button[], into?: any[] | null) => {
+    // Put rows into a row list (the first block, or the given one), at the top or at position `at`.
+    const addRows = (res: any, buttons: Button[], into?: any[] | null, at = 0) => {
         if (!buttons.length) return true;
         const rows = into ?? findRowList(res);
         if (!rows) {
@@ -410,7 +457,7 @@ function patchLongPressMenu(): () => void {
             key: k, label,
             onPress: () => { debugMenu(`tapped "${label}"`); close(); action(); },
         }));
-        rows.unshift(...made);
+        rows.splice(Math.min(Math.max(at, 0), rows.length), 0, ...made);
         return true;
     };
 
@@ -426,11 +473,20 @@ function patchLongPressMenu(): () => void {
             () => { void runChecks(channelId, links, u => checkLink(u, disguised[u.toLowerCase()])); }, LINK_ICONS]);
         if (invites.length) buttons.push(["quickcheck-invite", invites.length > 1 ? `Check Invites (${invites.length})` : "Check Invite",
             () => { void runChecks(channelId, invites, checkInvite); }, LINK_ICONS]);
+        if (message.type === AUTOMOD_TYPE) buttons.push(["quickcheck-jump", "Jump to Moment", () => jumpToMoment(message), JUMP_ICONS]);
         addRows(res, buttons);
+        const lists = findAllRowLists(res);
         // Copy Text: where Discord puts its own, at the top of the block with Mark Unread / Pin / Bookmark.
         if (needsCopyButton(message)) {
-            const copyBlock = findAllRowLists(res).find(l => l.some((r: any) => isRow(r) && COPY_BLOCK.test(r.props.label.trim())));
+            const copyBlock = lists.find(l => l.some((r: any) => isRow(r) && COPY_BLOCK.test(r.props.label.trim())));
             addRows(res, [["quickcheck-copy", "Copy Text", () => copyText(message), COPY_ICONS]], copyBlock);
+        }
+        // Copy User ID: right after Discord's Copy Message ID (or at the end of the menu).
+        if (message.author?.id) {
+            const withId = lists.find(l => l.some((r: any) => isRow(r) && /^copy message id$/i.test(r.props.label.trim())));
+            const target = withId ?? lists[lists.length - 1] ?? null;
+            const at = withId ? withId.findIndex((r: any) => isRow(r) && /^copy message id$/i.test(r.props.label.trim())) + 1 : (target?.length ?? 0);
+            addRows(res, [["quickcheck-userid", "Copy User ID", () => copyUserId(message), ID_ICONS]], target, at);
         }
     };
 

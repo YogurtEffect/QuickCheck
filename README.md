@@ -10,9 +10,7 @@ Light safety and moderator tools for Discord on **phone** (Vendetta-family mods:
 
 ### Long-press buttons
 
-Long-press a message and QuickCheck adds buttons at the top of the menu, **only when they apply**. They also work on AutoMod alerts, using the blocked message's text.
-
-You can also **long-press a link itself**: **Check Link** or **Check Invite** appears at the top of Discord's "Link Options" menu.
+Long-press a message and QuickCheck adds buttons to the menu, **only when they apply**. They also work on AutoMod alerts, using the blocked message's text.
 
 - **Check Link** (shows up when the message has a link): checks each link (up to 5) against the FishFish scam database, and warns about:
   - **disguised links** that show one site but go to another (`[discord.com](scam-site.xyz)`)
@@ -20,6 +18,10 @@ You can also **long-press a link itself**: **Check Link** or **Check Invite** ap
   - **link shorteners** (bit.ly and others): QuickCheck opens these to see where they really go, then checks that site. Other links are never opened.
 - **Check Invite** (shows up when the message has a Discord invite): server age, member count, verification level, badges, who made the invite, and warnings for brand-new servers, scam words, dead invites, and servers pretending to be Discord, Nitro, Steam, Roblox or Epic Games (also disguised spellings like `Dlscord`). It never joins the server.
 - **Copy Text** (shows up on AutoMod alerts and embed-only messages): Discord hides its Copy Text option there, so QuickCheck puts one back in the same spot as Discord's own (phone: top of the block with Mark Unread; PC: the section with Pin / Bookmark). On AutoMod alerts it copies just the blocked message, not the rule info.
+- **Copy User ID** (every message with a sender, next to Discord's Copy Message ID): copies the sender's user ID, like right-clicking a name on PC. On AutoMod alerts it's the person who got flagged. The message says whose ID was copied.
+- **Jump to Moment** (AutoMod alerts): opens the channel where it happened, at that moment, so you can see what was said around it. (A blocked message was never posted, so there's nothing to jump *to*; for alerts that only flagged a message, it jumps to that message.)
+
+You can also **long-press a link itself**: **Check Link** or **Check Invite** appears at the top of Discord's "Link Options" menu.
 
 ### `/perms user:<@name or user ID>`
 
