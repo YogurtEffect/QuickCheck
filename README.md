@@ -10,7 +10,7 @@ Most of QuickCheck brings things you can already do on PC to your phone. The PC 
 | `/perms` | ✅ | PermissionsViewer plugin (built into Equicord / Vencord) |
 | Copy Text on AutoMod and embed messages | ✅ long-press menu | ✅ QuickCheck PC (right-click menu) |
 | Copy User ID | ✅ long-press menu | Built into Discord: turn on **Developer Mode** (Settings → Advanced), then right-click a name → **Copy User ID** |
-| Jump to Moment (AutoMod alerts) | ✅ long-press menu | – |
+| Jump to Moment (AutoMod alerts) | ✅ long-press menu | Built into Discord: AutoMod alerts have a "jump to surrounding" option on PC |
 
 ### Long-press buttons
 
