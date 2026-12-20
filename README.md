@@ -2,11 +2,15 @@
 
 Light safety and moderator tools for Discord on **phone** (Vendetta-family mods: Distra, Kettu, Revenge, ...), plus a **Copy Text** fix on **PC** (Equicord / Equibop). No API keys needed.
 
-| Feature | Phone | PC |
+Most of QuickCheck brings things you can already do on PC to your phone. The PC column says where to find the same thing on PC.
+
+| Feature | Phone (QuickCheck) | PC |
 |---|---|---|
-| Check Link / Check Invite buttons | ✅ (long-press menu) | – (use [vAnalyzer](https://github.com/nay-cat/vAnalyzer), which checks links and invites automatically) |
-| `/perms` | ✅ | – (use Equicord's PermissionsViewer) |
-| Copy Text on AutoMod messages | ✅ (long-press menu) | ✅ (right-click menu) |
+| Check Link / Check Invite | ✅ long-press menu | [vAnalyzer](https://github.com/nay-cat/vAnalyzer) plugin (checks links and invites automatically) |
+| `/perms` | ✅ | PermissionsViewer plugin (built into Equicord / Vencord) |
+| Copy Text on AutoMod and embed messages | ✅ long-press menu | ✅ QuickCheck PC (right-click menu) |
+| Copy User ID | ✅ long-press menu | Built into Discord: turn on **Developer Mode** (Settings → Advanced), then right-click a name → **Copy User ID** |
+| Jump to Moment (AutoMod alerts) | ✅ long-press menu | – |
 
 ### Long-press buttons
 
