@@ -54,7 +54,8 @@ The PC version only adds Copy Text (to the right-click menu). Equicord must be b
 ## Updating
 
 - **Phone:** on QuickCheck's plugin page tap **Check for updates**, then turn the plugin off and on.
-- **PC:** copy the new `pc/quickCheck` over the old one, run the build again, then click on Discord and press **Ctrl+R**. No need to quit the app.
+- **PC:** download [`pc/update-pc-plugins.bat`](pc/update-pc-plugins.bat) and [`pc/update-pc-plugins.ps1`](pc/update-pc-plugins.ps1) into the same folder and double-click the `.bat`. It downloads the newest PC versions of **QuickCheck and [QuickChat](https://github.com/YogurtEffect/QuickChat)**, backs up your current ones, rebuilds Equicord, and tells you what to do next (usually: press **Ctrl+R** in Discord). If Equicord isn't in your user folder (`%USERPROFILE%\Equicord`), run `update-pc-plugins.ps1 -EquicordPath "C:\path\to\Equicord"` instead.
+  - Or by hand: copy the new `pc/quickCheck` over the old one, run the build again, then press **Ctrl+R** in Discord.
 
 ## Privacy
 
