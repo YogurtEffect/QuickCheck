@@ -363,10 +363,14 @@ function patchLongPressMenu(): () => void {
         // Use a row that isn't one of Discord's copy rows: those keep copying whatever onPress we give them.
         const candidates = rows.filter(isRow);
         const template = candidates.find((r: any) => !/copy/i.test(r.props.label)) ?? candidates[0];
-        debugMenu(`buttons copied from row "${template?.props?.label}"`);
+        const tp = template?.props ?? {};
+        // Props that look like an ID: copied rows must not share them, or Discord sends every tap to the first one.
+        const idProps = Object.keys(tp).filter(p => /^(id|key|testID|nativeID|accessibilityIdentifier|identifier|actionKey)$/i.test(p) && (typeof tp[p] === "string" || typeof tp[p] === "number"));
+        debugMenu(`row "${tp.label}" props: ${Object.keys(tp).join(", ")}`);
         // unshift in reverse so they keep their order at the top
         for (const [k, label, action] of [...buttons].reverse()) {
             rows.unshift(React.cloneElement(template, {
+                ...Object.fromEntries(idProps.map(p => [p, `${k}-${p}`])),
                 key: k, label,
                 onPress: () => { debugMenu(`tapped "${label}"`); close(); action(); },
             }));
