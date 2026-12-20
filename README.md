@@ -4,7 +4,7 @@ Light safety and moderator tools for Discord on **phone** (Vendetta-family mods:
 
 | Feature | Phone | PC |
 |---|---|---|
-| Check Link / Check Invite buttons | ✅ (long-press menu) | – |
+| Check Link / Check Invite buttons | ✅ (long-press menu) | – (use [vAnalyzer](https://github.com/nay-cat/vAnalyzer), which checks links and invites automatically) |
 | `/perms` | ✅ | – (use Equicord's PermissionsViewer) |
 | Copy Text on AutoMod messages | ✅ (long-press menu) | ✅ (right-click menu) |
 
