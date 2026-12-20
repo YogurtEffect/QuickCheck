@@ -304,8 +304,47 @@ function copyText(message: any) {
     }
 }
 
-let sheetPatched = false;
+type Button = [string, string, () => void];
+
+// Buttons for one link (used by the link's own long-press menu).
+function buttonsForUrl(url: string, channelId: string): Button[] {
+    const code = inviteCode(url);
+    if (code) return [["quickcheck-invite", "Check Invite", () => { void runChecks(channelId, [code], checkInvite); }]];
+    if (!hostOf(url).includes(".")) return [];
+    return [["quickcheck-link", "Check Link", () => { void runChecks(channelId, [url], u => checkLink(u)); }]];
+}
+
+const LINKISH = /^(?:https?:\/\/|(?:www\.)?discord(?:app)?\.com\/invite\/|discord\.gg\/)\S+$/i;
+// Find a link in a menu's props: common names first, then any string field (one level deep).
+function findUrl(props: any): string {
+    if (!props || typeof props !== "object") return "";
+    for (const k of ["url", "href", "link", "uri", "target", "title"]) {
+        const v = props[k];
+        if (typeof v === "string" && LINKISH.test(v.trim())) return v.trim();
+        if (v && typeof v === "object" && typeof v.url === "string" && LINKISH.test(v.url)) return v.url;
+    }
+    for (const v of Object.values(props)) {
+        if (typeof v === "string" && LINKISH.test(v.trim())) return v.trim();
+        if (v && typeof v === "object" && !Array.isArray(v)) {
+            for (const w of Object.values(v)) if (typeof w === "string" && LINKISH.test(w.trim())) return w.trim();
+        }
+    }
+    return "";
+}
+
+const currentChannel = () => { try { return store("SelectedChannelStore")?.getChannelId?.() ?? ""; } catch { return ""; } };
+
+let patchedSheets = new Set<string>();
 let warnedNoMenu = false;
+// TEST BUILD: shows which menu opened so we can find Discord's link menu. Remove once found.
+const DEBUG_MENUS = true;
+let lastDebug = "";
+function debugMenu(text: string) {
+    if (!DEBUG_MENUS || text === lastDebug) return;
+    lastDebug = text;
+    setTimeout(() => { if (lastDebug === text) lastDebug = ""; }, 3000);
+    try { showToast("QuickCheck test: " + text); } catch { }
+}
 
 function patchLongPressMenu(): () => void {
     const sheets: any = vendetta.metro.findByProps("openLazy", "hideActionSheet");
@@ -314,43 +353,78 @@ function patchLongPressMenu(): () => void {
     const React = vendetta.metro.common.React;
     const close = () => { try { sheets.hideActionSheet(); } catch { } };
 
-    return before("openLazy", sheets, (args: any[]) => {
-        const [component, key] = args;
-        if (key !== "MessageLongPressActionSheet" || sheetPatched || !component?.then) return;
-        component.then((mod: any) => {
-            if (sheetPatched || !mod?.default) return;
-            sheetPatched = true;
-            unregisters.push(after("default", mod, (callArgs: any[], res: any) => {
-                const message = callArgs?.[0]?.message;
-                if (!message) return;
-                const channelId = message.channel_id ?? message.channelId;
-
-                const buttons: [string, string, () => void][] = [];
-                if (needsCopyButton(message)) buttons.push(["quickcheck-copy", "Copy Text", () => copyText(message)]);
-                const { links, invites, disguised } = findTargets(message);
-                if (links.length) buttons.push(["quickcheck-link", links.length > 1 ? `Check Links (${links.length})` : "Check Link",
-                    () => { void runChecks(channelId, links, u => checkLink(u, disguised[u.toLowerCase()])); }]);
-                if (invites.length) buttons.push(["quickcheck-invite", invites.length > 1 ? `Check Invites (${invites.length})` : "Check Invite",
-                    () => { void runChecks(channelId, invites, checkInvite); }]);
-                if (!buttons.length) return;
-
-                const rows = findRowList(res);
-                if (!rows) {
-                    if (!warnedNoMenu) { warnedNoMenu = true; try { showToast("QuickCheck: couldn't add buttons to this menu"); } catch { } }
-                    return;
-                }
-                if (rows.some((r: any) => String(r?.key ?? "").startsWith("quickcheck-"))) return;
-                const template = rows.find(isRow);
-                // unshift in reverse so they appear in order: Copy Text, Check Link, Check Invite
-                for (const [k, label, action] of buttons.reverse()) {
-                    rows.unshift(React.cloneElement(template, {
-                        key: k, label,
-                        onPress: () => { close(); action(); },
-                    }));
-                }
+    const addRows = (res: any, buttons: Button[]) => {
+        const rows = findRowList(res);
+        if (!rows) {
+            if (!warnedNoMenu) { warnedNoMenu = true; try { showToast("QuickCheck: couldn't add buttons to this menu"); } catch { } }
+            return false;
+        }
+        if (rows.some((r: any) => String(r?.key ?? "").startsWith("quickcheck-"))) return true;
+        const template = rows.find(isRow);
+        // unshift in reverse so they keep their order at the top
+        for (const [k, label, action] of [...buttons].reverse()) {
+            rows.unshift(React.cloneElement(template, {
+                key: k, label,
+                onPress: () => { close(); action(); },
             }));
+        }
+        return true;
+    };
+
+    // The message's long-press menu: Copy Text, Check Link(s), Check Invite(s).
+    const messageSheet = (callArgs: any[], res: any) => {
+        const message = callArgs?.[0]?.message;
+        if (!message) return;
+        const channelId = message.channel_id ?? message.channelId;
+        const buttons: Button[] = [];
+        if (needsCopyButton(message)) buttons.push(["quickcheck-copy", "Copy Text", () => copyText(message)]);
+        const { links, invites, disguised } = findTargets(message);
+        if (links.length) buttons.push(["quickcheck-link", links.length > 1 ? `Check Links (${links.length})` : "Check Link",
+            () => { void runChecks(channelId, links, u => checkLink(u, disguised[u.toLowerCase()])); }]);
+        if (invites.length) buttons.push(["quickcheck-invite", invites.length > 1 ? `Check Invites (${invites.length})` : "Check Invite",
+            () => { void runChecks(channelId, invites, checkInvite); }]);
+        if (buttons.length) addRows(res, buttons);
+    };
+
+    // Any other menu that was opened for a link (long-pressing the link itself).
+    const otherSheet = (key: string) => (callArgs: any[], res: any) => {
+        const props = callArgs?.[0];
+        const url = findUrl(props);
+        debugMenu(`menu "${key}"${url ? " (link found)" : ""}`);
+        if (!url) return;
+        const buttons = buttonsForUrl(url, props?.channelId ?? props?.message?.channel_id ?? currentChannel());
+        if (buttons.length) addRows(res, buttons);
+    };
+
+    const unOpenLazy = before("openLazy", sheets, (args: any[]) => {
+        const [component, key] = args;
+        if (!component?.then || patchedSheets.has(key)) {
+            if (key !== "MessageLongPressActionSheet") debugMenu(`menu "${key}"`);
+            return;
+        }
+        component.then((mod: any) => {
+            if (patchedSheets.has(key) || !mod?.default) return;
+            patchedSheets.add(key);
+            unregisters.push(after("default", mod, key === "MessageLongPressActionSheet" ? messageSheet : otherSheet(String(key))));
         });
     });
+
+    // Some menus are simple lists of options instead (possibly the link menu).
+    let unSimple = () => { };
+    const simple: any = vendetta.metro.findByProps("showSimpleActionSheet");
+    if (simple) {
+        unSimple = before("showSimpleActionSheet", simple, (args: any[]) => {
+            const opts = args?.[0];
+            const url = findUrl(opts) || findUrl(opts?.header);
+            debugMenu(`simple menu "${opts?.key ?? "?"}"${url ? " (link found)" : ""}`);
+            if (!url || !Array.isArray(opts?.options)) return;
+            if (opts.options.some((o: any) => String(o?.key ?? "").startsWith("quickcheck-"))) return;
+            const buttons = buttonsForUrl(url, currentChannel());
+            for (const [k, label, action] of [...buttons].reverse()) opts.options.unshift({ key: k, label, onPress: action });
+        });
+    }
+
+    return () => { unOpenLazy(); unSimple(); };
 }
 
 // ---------- /perms ----------
@@ -548,7 +622,7 @@ const onLoad = () => {
 const onUnload = () => {
     for (const un of unregisters) try { un(); } catch { }
     unregisters = [];
-    sheetPatched = false;
+    patchedSheets = new Set<string>();
     warnedNoMenu = false;
 };
 
