@@ -290,7 +290,7 @@ async function runChecks(channelId: string, items: string[], fn: (x: string) => 
     for (const item of items) {
         let out: string;
         try { out = await fn(item); } catch (e: any) { out = `QuickCheck: check failed for ${item}: ${String(e?.message ?? e)}`; }
-        showLocal(channelId, out);
+        try { showLocal(channelId, out); debugMenu(`result shown in channel ${channelId || "(none)"}`); } catch (e: any) { showToast("QuickCheck: could not show result: " + String(e?.message ?? e)); }
     }
 }
 
@@ -298,7 +298,7 @@ function copyText(message: any) {
     const text = messageText(message);
     try {
         vendetta.metro.common.clipboard.setString(text);
-        showToast(text ? "Copied to clipboard" : "Nothing to copy");
+        showToast(text ? "QuickCheck: text copied" : "Nothing to copy");
     } catch (e: any) {
         showToast("QuickCheck: copy failed: " + String(e?.message ?? e));
     }
@@ -368,7 +368,7 @@ function patchLongPressMenu(): () => void {
         for (const [k, label, action] of [...buttons].reverse()) {
             rows.unshift(React.cloneElement(template, {
                 key: k, label,
-                onPress: () => { close(); action(); },
+                onPress: () => { debugMenu(`tapped "${label}"`); close(); action(); },
             }));
         }
         return true;
@@ -423,7 +423,7 @@ function patchLongPressMenu(): () => void {
             if (!url || !Array.isArray(opts?.options)) return;
             if (opts.options.some((o: any) => String(o?.key ?? "").startsWith("quickcheck-"))) return;
             const buttons = buttonsForUrl(url, currentChannel());
-            for (const [k, label, action] of [...buttons].reverse()) opts.options.unshift({ key: k, label, onPress: action });
+            for (const [k, label, action] of [...buttons].reverse()) opts.options.unshift({ key: k, label, onPress: () => { debugMenu(`tapped "${label}"`); action(); } });
         });
     }
 
