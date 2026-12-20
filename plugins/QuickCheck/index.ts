@@ -367,14 +367,14 @@ function patchLongPressMenu(): () => void {
         // Props that look like an ID: copied rows must not share them, or Discord sends every tap to the first one.
         const idProps = Object.keys(tp).filter(p => /^(id|key|testID|nativeID|accessibilityIdentifier|identifier|actionKey)$/i.test(p) && (typeof tp[p] === "string" || typeof tp[p] === "number"));
         debugMenu(`row "${tp.label}" props: ${Object.keys(tp).join(", ")}`);
-        // unshift in reverse so they keep their order at the top
-        for (const [k, label, action] of [...buttons].reverse()) {
-            rows.unshift(React.cloneElement(template, {
-                ...Object.fromEntries(idProps.map(p => [p, `${k}-${p}`])),
-                key: k, label,
-                onPress: () => { debugMenu(`tapped "${label}"`); close(); action(); },
-            }));
-        }
+        // Build each row in its own function call (.map), NOT in a for-loop: Hermes doesn't give
+        // loop variables a fresh copy per round, so every onPress ended up running the last button.
+        const made = buttons.map(([k, label, action]) => React.cloneElement(template, {
+            ...Object.fromEntries(idProps.map(p => [p, `${k}-${p}`])),
+            key: k, label,
+            onPress: () => { debugMenu(`tapped "${label}"`); close(); action(); },
+        }));
+        rows.unshift(...made);
         return true;
     };
 
@@ -427,7 +427,7 @@ function patchLongPressMenu(): () => void {
             if (!url || !Array.isArray(opts?.options)) return;
             if (opts.options.some((o: any) => String(o?.key ?? "").startsWith("quickcheck-"))) return;
             const buttons = buttonsForUrl(url, currentChannel());
-            for (const [k, label, action] of [...buttons].reverse()) opts.options.unshift({ key: k, label, onPress: () => { debugMenu(`tapped "${label}"`); action(); } });
+            opts.options.unshift(...buttons.map(([k, label, action]) => ({ key: k, label, onPress: () => { debugMenu(`tapped "${label}"`); action(); } })));
         });
     }
 
