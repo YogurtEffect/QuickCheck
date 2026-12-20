@@ -6,7 +6,8 @@
  * It only copies to your clipboard; nothing is sent anywhere.
  */
 
-import { NavContextMenuPatchCallback } from "@api/ContextMenu";
+import { findGroupChildrenByChildId, NavContextMenuPatchCallback } from "@api/ContextMenu";
+import { CopyIcon } from "@components/Icons";
 import { copyToClipboard } from "@utils/clipboard";
 import definePlugin from "@utils/types";
 import { Menu, showToast } from "@webpack/common";
@@ -38,10 +39,12 @@ const needsCopyButton = (m: any) =>
 
 const messageCtxPatch: NavContextMenuPatchCallback = (children, { message }: { message: any; }) => {
     if (!needsCopyButton(message)) return;
-    children.unshift(
+    const item = (
         <Menu.MenuItem
             id="quickcheck-copy-text"
             label="Copy Text"
+            icon={CopyIcon}
+            leadingAccessory={{ type: "icon", icon: CopyIcon }}
             action={() => {
                 const text = messageText(message);
                 if (!text) return showToast({ text: "Nothing to copy", variant: "critical" });
@@ -50,6 +53,9 @@ const messageCtxPatch: NavContextMenuPatchCallback = (children, { message }: { m
             }}
         />
     );
+    // Same spot as Discord's own Copy Text: first item of the section with Pin / Bookmark / Mark Unread.
+    const group = findGroupChildrenByChildId(["pin", "bookmark", "mark-unread"], children);
+    (group ?? children).unshift(item);
 };
 
 export default definePlugin({

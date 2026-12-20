@@ -284,6 +284,38 @@ function findRowList(node: any, depth = 0): any[] | null {
     }
     return findRowList(node.props?.children, depth + 1);
 }
+// Every list of menu rows (the menu is split into blocks).
+function findAllRowLists(node: any, out: any[][] = [], depth = 0): any[][] {
+    if (!node || depth > 40 || typeof node !== "object") return out;
+    if (Array.isArray(node)) {
+        if (node.some(isRow)) out.push(node);
+        else for (const c of node) findAllRowLists(c, out, depth + 1);
+        return out;
+    }
+    return findAllRowLists(node.props?.children, out, depth + 1);
+}
+// Discord's own Copy Text sits at the top of the block with these rows.
+const COPY_BLOCK = /^(mark unread|pin message|unpin message|bookmark message|remove bookmark)$/i;
+
+// Swap a row's icon for one of Discord's own icons (by asset name), if both can be found.
+function iconProps(template: any, names: string[]) {
+    let id: any;
+    try {
+        const getId = vendetta.ui?.assets?.getAssetIDByName;
+        for (const n of names) { id = getId?.(n); if (id != null) break; }
+    } catch { }
+    if (id == null) return {};
+    const React = vendetta.metro.common.React;
+    const tp = template?.props ?? {};
+    for (const [k, v] of Object.entries<any>(tp)) {
+        if (!/icon/i.test(k)) continue;
+        if (typeof v === "number") return { [k]: id };
+        if (v?.props && "source" in v.props) return { [k]: React.cloneElement(v, { source: id }) };
+    }
+    return {};
+}
+const COPY_ICONS = ["CopyIcon", "ic_message_copy", "ic_copy"];
+const LINK_ICONS = ["LinkIcon", "ic_link", "ic_link_24px"];
 
 async function runChecks(channelId: string, items: string[], fn: (x: string) => Promise<string>) {
     showToast(items.length > 1 ? `Checking ${items.length}...` : "Checking...");
@@ -304,14 +336,15 @@ function copyText(message: any) {
     }
 }
 
-type Button = [string, string, () => void];
+// [key, label, action, icon asset names]
+type Button = [string, string, () => void, string[]?];
 
 // Buttons for one link (used by the link's own long-press menu).
 function buttonsForUrl(url: string, channelId: string): Button[] {
     const code = inviteCode(url);
-    if (code) return [["quickcheck-invite", "Check Invite", () => { void runChecks(channelId, [code], checkInvite); }]];
+    if (code) return [["quickcheck-invite", "Check Invite", () => { void runChecks(channelId, [code], checkInvite); }, LINK_ICONS]];
     if (!hostOf(url).includes(".")) return [];
-    return [["quickcheck-link", "Check Link", () => { void runChecks(channelId, [url], u => checkLink(u)); }]];
+    return [["quickcheck-link", "Check Link", () => { void runChecks(channelId, [url], u => checkLink(u)); }, LINK_ICONS]];
 }
 
 const LINKISH = /^(?:https?:\/\/|(?:www\.)?discord(?:app)?\.com\/invite\/|discord\.gg\/)\S+$/i;
@@ -353,13 +386,15 @@ function patchLongPressMenu(): () => void {
     const React = vendetta.metro.common.React;
     const close = () => { try { sheets.hideActionSheet(); } catch { } };
 
-    const addRows = (res: any, buttons: Button[]) => {
-        const rows = findRowList(res);
+    // Put rows at the top of a row list (the first block, or the given one).
+    const addRows = (res: any, buttons: Button[], into?: any[] | null) => {
+        if (!buttons.length) return true;
+        const rows = into ?? findRowList(res);
         if (!rows) {
             if (!warnedNoMenu) { warnedNoMenu = true; try { showToast("QuickCheck: couldn't add buttons to this menu"); } catch { } }
             return false;
         }
-        if (rows.some((r: any) => String(r?.key ?? "").startsWith("quickcheck-"))) return true;
+        if (rows.some((r: any) => buttons.some(b => r?.key === b[0]))) return true;
         // Use a row that isn't one of Discord's copy rows: those keep copying whatever onPress we give them.
         const candidates = rows.filter(isRow);
         const template = candidates.find((r: any) => !/copy/i.test(r.props.label)) ?? candidates[0];
@@ -369,8 +404,9 @@ function patchLongPressMenu(): () => void {
         debugMenu(`row "${tp.label}" props: ${Object.keys(tp).join(", ")}`);
         // Build each row in its own function call (.map), NOT in a for-loop: Hermes doesn't give
         // loop variables a fresh copy per round, so every onPress ended up running the last button.
-        const made = buttons.map(([k, label, action]) => React.cloneElement(template, {
+        const made = buttons.map(([k, label, action, icons]) => React.cloneElement(template, {
             ...Object.fromEntries(idProps.map(p => [p, `${k}-${p}`])),
+            ...(icons ? iconProps(template, icons) : {}),
             key: k, label,
             onPress: () => { debugMenu(`tapped "${label}"`); close(); action(); },
         }));
@@ -383,14 +419,19 @@ function patchLongPressMenu(): () => void {
         const message = callArgs?.[0]?.message;
         if (!message) return;
         const channelId = message.channel_id ?? message.channelId;
+        // Check Link / Check Invite: top of the first block.
         const buttons: Button[] = [];
-        if (needsCopyButton(message)) buttons.push(["quickcheck-copy", "Copy Text", () => copyText(message)]);
         const { links, invites, disguised } = findTargets(message);
         if (links.length) buttons.push(["quickcheck-link", links.length > 1 ? `Check Links (${links.length})` : "Check Link",
-            () => { void runChecks(channelId, links, u => checkLink(u, disguised[u.toLowerCase()])); }]);
+            () => { void runChecks(channelId, links, u => checkLink(u, disguised[u.toLowerCase()])); }, LINK_ICONS]);
         if (invites.length) buttons.push(["quickcheck-invite", invites.length > 1 ? `Check Invites (${invites.length})` : "Check Invite",
-            () => { void runChecks(channelId, invites, checkInvite); }]);
-        if (buttons.length) addRows(res, buttons);
+            () => { void runChecks(channelId, invites, checkInvite); }, LINK_ICONS]);
+        addRows(res, buttons);
+        // Copy Text: where Discord puts its own, at the top of the block with Mark Unread / Pin / Bookmark.
+        if (needsCopyButton(message)) {
+            const copyBlock = findAllRowLists(res).find(l => l.some((r: any) => isRow(r) && COPY_BLOCK.test(r.props.label.trim())));
+            addRows(res, [["quickcheck-copy", "Copy Text", () => copyText(message), COPY_ICONS]], copyBlock);
+        }
     };
 
     // Any other menu that was opened for a link (long-pressing the link itself).
